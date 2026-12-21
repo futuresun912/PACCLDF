@@ -1,0 +1,52 @@
+name: MATLAB and Octave
+on:
+  push:
+    branches: [master, matlab-paccldf-v4]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  octave:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends octave
+      - run: octave --no-gui --quiet --eval "test_paccldf; demo_paccldf; addpath('benchmarks'); test_selection_runner;"
+  matlab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: matlab-actions/setup-matlab@v3
+      - name: Fetch and verify Emotions
+        run: |
+          mkdir -p data
+          curl --retry 3 --fail --location --output data/emotions.mat https://raw.githubusercontent.com/futuresun912/MLC_toolbox/b8f081678669539c90b90ac78e957cb7c7306eec/dataset/matfile/emotions.mat
+          echo '54f72a7926be5953ac2bc51c5e77912069f677a6e7f0b37e3afd9d7ffd119ab1  data/emotions.mat' | sha256sum --check
+      - uses: matlab-actions/run-command@v3
+        with:
+          startup-options: -singleCompThread
+          command: >-
+            disp(version); test_paccldf; demo_paccldf;
+            addpath('benchmarks'); test_selection_runner; ds = paccldf_datasets();
+            assert(sum(ds.folds)==52);
+            rows = benchmark_paccldf('data','runs','emotions',1);
+            summary = summarize_paccldf('runs',1);
+            assert(size(rows,1)==5 && all(isfinite(summary.enhanced(:))));
+            [X,Y,meta] = paccldf_synthetic('data40-10',1009);
+            assert(meta.reconstructed && isequal(size(X),[500 40]) && isequal(size(Y),[500 10]));
+            rows = benchmark_sparse('data','sparse-runs','emotions',17);
+            s = summarize_sparse('sparse-runs',17);
+            assert(size(rows,1)==5 && all(s.maxRetained<=s.cap));
