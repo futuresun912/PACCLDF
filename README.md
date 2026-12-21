@@ -1,6 +1,6 @@
 # PACC-LDF in MATLAB
 
-Multi-label classification with polytree-augmented classifier chains and label-dependent features. Training, prediction, synthetic generation and evaluation run in MATLAB without Java or external MATLAB toolboxes. The historical Java sources remain under `src/`.
+Multi-label classification with polytree-augmented classifier chains and label-dependent features. Training, prediction, synthetic generation and evaluation run in MATLAB without Java or external MATLAB toolboxes.
 
 [Paper](https://doi.org/10.1007/s10044-018-0711-6) · [Manuscript](https://eprints.lib.hokudai.ac.jp/repo/huscap/all/79009/sun.pdf) · [Results and limitations](docs/results.md) · [Real data](docs/datasets.md) · [Synthetic data](docs/synthetic.md)
 
@@ -24,6 +24,17 @@ disp(model.sparsity)
 ```
 
 The metrics are Exact-Match, example-wise Jaccard (Accuracy), Macro-F1 and Micro-F1. Two empty sets have Jaccard 1. A label with no true or predicted positives contributes zero to Macro-F1.
+
+## Prediction on large inputs
+
+Request only the outputs you need. With a calibrated mixture or region model, one or two outputs skip joint MAP traceback. Direct and reference models skip marginal probabilities when only decisions are requested. The optional third input limits the number of rows processed at once. Input and returned matrices still occupy memory for all examples.
+
+```matlab
+pred = PACCLDF_predict(model,Xtest,512);
+[pred,scores] = PACCLDF_predict(model,Xtest,512);
+```
+
+For linear sparse models, sparse test matrices can stay sparse. Training can still use dense working matrices. The [regression tests](test_paccldf.m) check the individual output paths and batched predictions.
 
 ## Choosing a predictor
 
@@ -70,6 +81,24 @@ run_dependency_study('data','synthetic','runs/paired')
 
 The complete study fits 364 folds per policy. Real split seeds are 17, 41, 73, 113 and 179. Independently reconstructed synthetic draws 1009, 2027, 4093 and 8191 use splits 17, 17, 113 and 179 respectively. The benchmark caps are 0.273 for Emotions, 0.40 for Scene, 0.104 for Medical and 0.20 elsewhere. Standalone training uses the supplied options throughout.
 
-To reproduce the [earlier selector comparison](docs/v3_results.md), call `run_selection_study('data','synthetic','runs/selection')`. It pins the classic dependency policy. The [full-input comparison](docs/legacy_results.md) uses `benchmark_paccldf`.
+To reproduce the [earlier selector comparison](docs/v3_results.md), call `run_selection_study('data','synthetic','runs/selection')`. It pins the classic dependency policy. The [full-input comparison](docs/legacy_results.md) uses `benchmark_paccldf`. In `enhanced` mode, neighbour selection now breaks ties at 12 decimal places by training order. Archived scores can differ at this cutoff. The default sparse mode does not use this rule.
 
 Original synthetic samples and exact paper folds are unavailable. Each comparison uses one prediction matrix per fold across all metrics. Read the [per-task evidence](docs/results.md) before drawing conclusions about the paper.
+
+## Citation
+
+If you use PACC-LDF in your research, please cite the following paper.
+
+```bibtex
+@article{sun2019paccldf,
+  author  = {Sun, Lu and Kudo, Mineichi},
+  title   = {Multi-label classification by polytree-augmented classifier chains with label-dependent features},
+  journal = {Pattern Analysis and Applications},
+  year    = {2019},
+  volume  = {22},
+  number  = {3},
+  pages   = {1029--1049},
+  doi     = {10.1007/s10044-018-0711-6},
+  url     = {https://doi.org/10.1007/s10044-018-0711-6}
+}
+```

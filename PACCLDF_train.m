@@ -63,13 +63,15 @@ if enhanced && n >= 16
         opts.design = pacc_local_design(X(t,:),Y(t,:),opts.kernelLimit,n);
     end
     inner = pacc_fit(X(t,:),Y(t,:),opts);
-    [map,channels] = pacc_channels(inner,X(v,:));
+    % The optional joint MAP comparison is used only for small label sets.
+    compareMap = strcmp(opts.mode,'sparse') && size(Y,2)<=log2(k);
+    [map,channels] = pacc_channels(inner,X(v,:),compareMap);
     if strcmp(opts.mode,'sparse')
         cal = pacc_sparse_cal(channels,Y(v,:),inner);
         % If the holdout is larger than the binary state space, compare
         % with direct joint MAP. Prefer the smaller model when the benefit
         % is within a single standard error of the exact-match difference.
-        if size(Y,2)<=log2(k)
+        if compareMap
             p = pacc_decode(channels,cal,inner);
             diff = all(p==Y(v,:),2)-all(map==Y(v,:),2);
             gain = PACCLDF_metrics(Y(v,:),p)-PACCLDF_metrics(Y(v,:),map);

@@ -58,6 +58,7 @@ assert(m.sparsity.maxFraction==.25 && m.sparsity.unionFraction==.25);
 assert(isequal(p,r) && isequal(double(p),Y(:,1)));
 pacc_test_sparse();
 pacc_test_selection();
+test_prediction_paths();
 fprintf('PACCLDF checks passed.\n');
 end
 
@@ -68,4 +69,68 @@ catch
     return
 end
 error('PACCLDF:Test','Expected the operation to reject invalid arguments.');
+end
+
+function test_prediction_paths()
+% Compare output-sensitive inference with full evaluation of every channel.
+t = (1:80)';
+X = sin(t*(1:22)/8)+cos(t*(1:22)/5);
+labels = [X(:,3)>0 X(:,1)>.2 X(:,4)<-.4 mod(t,3)==0 t==1 t==0 t>0];
+for mode={'sparse','direct','reference','enhanced'}
+    for binary=[false true]
+        Z = X;
+        if binary, Z = sparse(double(X>.45)); end
+        m = PACCLDF_train(Z,labels,struct('mode',mode{1},'kernelLimit',24));
+        if strcmp(mode{1},'enhanced')
+            % Exercise the neighbour cutoff even if calibration drops it.
+            m.calibration.weights = [.1 .35 .55];
+        end
+        compare_outputs(m,Z(1:19,:));
+    end
+end
+% Force each optional branch so tests do not depend on validation ties.
+Y = mod(t,5)==(0:4);
+m = PACCLDF_train(X,Y);
+assert(isfield(m,'region'));
+m.calibration.one = true;
+m.calibration.region = true;
+m.calibration.setBonus = 0;
+compare_outputs(m,X(1:19,:));
+m.calibration.region = false;
+m.calibration.one = false;
+m.calibration.weights = [1 0 0];
+compare_outputs(m,X(1:19,:));
+m.calibration.weights = [.1 .05 .85];
+compare_outputs(m,X(1:19,:));
+for invalid={0,-1,1.5,Inf,NaN,[1 2]}
+    expect_failure(@() PACCLDF_predict(m,X,invalid{1}));
+end
+% Exercise the largest supported parent state table and byte backpointers.
+pa = {[],[],[],[],[],[],1:6};
+base = [ones(1,6)*10 0; -ones(1,6)*10 0];
+w = {[],[],[],[],[],[],ones(6,1)};
+[map,post,alt] = pacc_infer(pa,base,w);
+[skipped,p] = pacc_infer(pa,base,w,false);
+assert(isempty(skipped) && isequal(post,p));
+assert(all(map(1,:)==1) && all(map(2,:)==0) && all(any(alt,2)));
+end
+
+function compare_outputs(m,X)
+[map,ch,alt] = pacc_channels(m,full(X));
+if isfield(m,'sets')
+    [pred,scores] = pacc_decode(ch,m.calibration,m);
+else
+    pred = map;
+    scores = ch{1};
+end
+for batch={[],1,7,128}
+    sizeArg = batch{1};
+    a = PACCLDF_predict(m,X,sizeArg);
+    [b,s] = PACCLDF_predict(m,X,sizeArg);
+    [c,t,r] = PACCLDF_predict(m,X,sizeArg);
+    [d,u,v,w] = PACCLDF_predict(m,X,sizeArg);
+    assert(isequal(pred,a,b,c,d) && strcmp(class(pred),class(a)));
+    assert(isequal(map,r,v) && isequal(alt,w));
+    assert(max(abs([s(:);t(:);u(:)]-repmat(scores(:),3,1)))<1e-10);
+end
 end
