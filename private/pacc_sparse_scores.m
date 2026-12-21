@@ -1,7 +1,13 @@
 function [ridge,local] = pacc_sparse_scores(a,X,features)
 % No row normalization uses columns outside the current label's mask.
 if a.linear
-    V = sparse(X);
+    % Dense-by-sparse products avoid materializing a nearly full sparse
+    % result when a sizable fraction of input columns are nonzero.
+    if ~issparse(X) && nnz(X)>.05*numel(X)
+        V = X;
+    else
+        V = sparse(X);
+    end
     energy = full((V.^2)*a.mask);
     ridge = full(V*a.beta)./sqrt(a.scale+energy)+a.bias;
     local = full(V*a.raw)+a.base;

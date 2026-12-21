@@ -1,7 +1,8 @@
 function [pred,score] = pacc_decode(channels,cal,m)
-score = cal.weights(1)*channels{1} + cal.weights(2)*channels{2} + cal.weights(3)*channels{3};
 if isfield(cal,'region') && cal.region
     score = channels{4};
+else
+    score = cal.weights(1)*channels{1} + cal.weights(2)*channels{2} + cal.weights(3)*channels{3};
 end
 % Shrink the cutoff for labels with few positives, with a bounded ratio.
 ratio = max(0.04,min(4,m.prior/max(eps,mean(m.prior))));

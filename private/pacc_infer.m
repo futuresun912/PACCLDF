@@ -1,4 +1,4 @@
-function [map,post,nonempty] = pacc_infer(parents,base,coef)
+function [map,post,nonempty] = pacc_infer(parents,base,coef,needMap)
 %PACC_INFER Exact joint MAP and conditional marginals on a polytree.
 % base(i,j) + y(i,parents{j}) * coef{j} is the local logit for label j.
 % Optional third output maximizes the same joint mass over nonempty sets.
@@ -52,6 +52,13 @@ for root = 1:L
     end
 end
 
+% Marginals need no traceback when a calibrated decoder makes decisions.
+if nargin>=4 && ~needMap && nargout==2
+    map = [];
+    post = marginals(parents,base,coef,bits,degree,height);
+    return
+end
+
 % Max-sum. Dropping a constant per message leaves only the score of 1
 % relative to 0. Retain the best configuration for each destination state.
 delta = zeros(n,L);
@@ -79,7 +86,13 @@ for j = order(end:-1:1)
     [s0,a] = max(scores(:,~one),[],2);
     [s1,b] = max(scores(:,one),[],2);
     delta(:,u) = delta(:,u)+(s1-s0);
-    back{j} = [a b];
+    % A factor with d parents has at most 2^d choices per destination
+    % state. All supported indegrees (<=6) fit in one byte per choice.
+    if d<=7
+        back{j} = uint8([a b]);
+    else
+        back{j} = [a b];
+    end
     if nargout > 2
         % At u=0, state 1 assigns zero to every outward variable.
         % Retain only the best nonzero departure over the whole forest.
@@ -129,7 +142,13 @@ if nargout > 2
     end
 end
 
-if nargout < 2, return; end
+if nargout>=2
+    post = marginals(parents,base,coef,bits,degree,height);
+end
+end
+
+function post = marginals(parents,base,coef,bits,degree,height)
+[n,L] = size(base);
 % Sum-product simplifies to a forward pass. Conditional on the features,
 % distinct parents have disjoint ancestor sets and are independent.
 post = zeros(n,L);
