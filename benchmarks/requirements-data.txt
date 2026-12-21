@@ -1,0 +1,4 @@
+# Optional dataset preparation, tested with Python 3.12 and system libarchive.
+numpy==2.3.5
+scipy==1.17.0
+libarchive-c==5.3
