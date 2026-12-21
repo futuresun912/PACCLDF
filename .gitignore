@@ -1,0 +1,16 @@
+/data/
+/raw/
+/runs/
+/sparse-runs/
+/results/
+*.asv
+*.class
+*.iml
+/.idea/
+/out/
+octave-workspace
+__pycache__/
+/evaluation/
+/grouped/
+/synthetic/
+/evidence/
